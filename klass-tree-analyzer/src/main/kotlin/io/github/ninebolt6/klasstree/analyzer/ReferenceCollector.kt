@@ -28,6 +28,7 @@ import org.jetbrains.kotlin.psi.KtTreeVisitorVoid
 import org.jetbrains.kotlin.psi.KtTypeReference
 import org.jetbrains.kotlin.psi.KtUserType
 import org.jetbrains.kotlin.psi.KtValueArgument
+import org.jetbrains.kotlin.psi.psiUtil.getParentOfTypeAndBranch
 import org.jetbrains.kotlin.psi.psiUtil.getStrictParentOfType
 import org.jetbrains.kotlin.resolution.KtResolvable
 import org.jetbrains.kotlin.resolution.KtResolvableCall
@@ -220,7 +221,7 @@ internal object ReferenceCollector {
             type.parent is KtUserType -> false
             type.getStrictParentOfType<KtImportDirective>() != null -> false
             type.getStrictParentOfType<KtTypeReference>()?.parent is KtSuperTypeListEntry -> false
-            type.getStrictParentOfType<KtAnnotationEntry>() != null -> false
+            type.getParentOfTypeAndBranch<KtAnnotationEntry> { typeReference } != null -> false
             else -> true
         }
 

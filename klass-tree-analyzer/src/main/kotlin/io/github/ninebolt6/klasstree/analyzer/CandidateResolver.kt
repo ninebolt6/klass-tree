@@ -5,12 +5,16 @@ import io.github.ninebolt6.klasstree.graph.EdgeKind
 import io.github.ninebolt6.klasstree.graph.GraphNode
 import org.jetbrains.kotlin.analysis.api.KaExperimentalApi
 import org.jetbrains.kotlin.analysis.api.KaSession
+import org.jetbrains.kotlin.analysis.api.diagnostics.KaSeverity
+import org.jetbrains.kotlin.analysis.api.diagnostics.diagnostics
 import org.jetbrains.kotlin.analysis.api.resolution.KaCompoundVariableAccessCall
 import org.jetbrains.kotlin.analysis.api.resolution.KaSimpleOrMultiCall
 import org.jetbrains.kotlin.analysis.api.resolution.KaVariableAccessCall
 import org.jetbrains.kotlin.analysis.api.resolution.calls
 import org.jetbrains.kotlin.analysis.api.resolution.resolveSuccessfulCall
 import org.jetbrains.kotlin.analysis.api.resolution.resolveSuccessfulSymbol
+import org.jetbrains.kotlin.analysis.api.resolution.symbols
+import org.jetbrains.kotlin.analysis.api.resolution.tryResolveSymbols
 import org.jetbrains.kotlin.analysis.api.symbols.KaCallableSymbol
 import org.jetbrains.kotlin.analysis.api.symbols.KaClassLikeSymbol
 import org.jetbrains.kotlin.analysis.api.symbols.KaConstructorSymbol
@@ -24,10 +28,12 @@ import org.jetbrains.kotlin.analysis.api.symbols.KaSymbol
 import org.jetbrains.kotlin.analysis.api.symbols.KaSymbolLocation
 import org.jetbrains.kotlin.analysis.api.symbols.KaSymbolOrigin
 import org.jetbrains.kotlin.analysis.api.symbols.KaSyntheticJavaPropertySymbol
+import org.jetbrains.kotlin.analysis.api.symbols.KaTypeAliasSymbol
 import org.jetbrains.kotlin.analysis.api.symbols.KaTypeParameterSymbol
 import org.jetbrains.kotlin.analysis.api.symbols.allOverriddenSymbols
 import org.jetbrains.kotlin.analysis.api.symbols.directlyOverriddenSymbols
 import org.jetbrains.kotlin.analysis.api.symbols.fakeOverrideOriginal
+import org.jetbrains.kotlin.analysis.api.types.expandedSymbol
 import org.jetbrains.kotlin.psi.KtBinaryExpression
 import org.jetbrains.kotlin.psi.KtCallExpression
 import org.jetbrains.kotlin.psi.KtClass
@@ -35,6 +41,10 @@ import org.jetbrains.kotlin.psi.KtNameReferenceExpression
 import org.jetbrains.kotlin.psi.KtUnaryExpression
 import org.jetbrains.kotlin.resolution.KtResolvable
 import org.jetbrains.kotlin.resolution.KtResolvableCall
+
+// Standalone sessions do not inherit Gradle compiler opt-in arguments, so these do not
+// invalidate an annotation use that the project's compilation accepts.
+private val OPT_IN_USAGE_DIAGNOSTICS = setOf("OPT_IN_USAGE", "OPT_IN_USAGE_ERROR", "OPT_IN_USAGE_FUTURE_ERROR")
 
 @OptIn(KaExperimentalApi::class)
 internal class CandidateResolver(
@@ -91,8 +101,24 @@ internal class CandidateResolver(
 
     context(session: KaSession)
     private fun resolveAnnotationCandidate(candidate: AnnotationCandidate) {
+        // Constructor resolution can fail for valid annotations nested in type arguments, so
+        // resolve the annotation classifier and reject uses that have compiler errors.
+        val typeSymbol =
+            candidate.element.typeReference
+                ?.tryResolveSymbols()
+                ?.symbols
+                ?.singleOrNull()
+        val expandedSymbol = (typeSymbol as? KaTypeAliasSymbol)?.expandedType?.expandedSymbol ?: typeSymbol
+        val symbol =
+            expandedSymbol.takeIf {
+                candidate.element.diagnostics().none { diagnostic ->
+                    diagnostic.severity == KaSeverity.ERROR &&
+                        !diagnostic.isSuppressed &&
+                        diagnostic.factoryName !in OPT_IN_USAGE_DIAGNOSTICS
+                }
+            }
         handleSymbol(
-            symbol = candidate.element.resolveSuccessfulSymbol(),
+            symbol = symbol,
             element = candidate.element,
             kind = EdgeKind.ANNOTATION,
         )
