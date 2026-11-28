@@ -16,6 +16,8 @@ internal class ModuleResolveScopeManager(
     private val project: Project,
 ) : ResolveScopeManager() {
     override fun getResolveScope(element: PsiElement): GlobalSearchScope {
+        // Compiled Java annotation PSI can be non-physical, so it has no KaModule of its own.
+        if (element.containingFile?.virtualFile == null) return GlobalSearchScope.allScope(project)
         val module = KotlinProjectStructureProvider.getModule(project, element, null)
         return if (module is KaSourceModule) {
             KaResolutionScopeProvider.getInstance(project).getResolutionScope(module)
