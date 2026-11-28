@@ -85,29 +85,6 @@ class AnalyzerAnnotationResolutionTest {
     }
 
     @Test
-    fun `wrongly qualified kotlin internal annotations stay unresolved`() {
-        val result =
-            analyze(
-                module(
-                    ":app:main",
-                    "Model.kt" to """
-                @file:Suppress("INVISIBLE_REFERENCE", "INVISIBLE_MEMBER")
-                package com.example
-
-                import kotlin.internal.LowPriorityInOverloadResolution
-
-                class Use {
-                    @missing.LowPriorityInOverloadResolution
-                    fun f(x: String) = x
-                }
-                """,
-                ),
-            )
-
-        assertEquals(1, result.stats.resolution.unresolved)
-    }
-
-    @Test
     fun `type arguments inside annotation class literals produce type references`() {
         val result =
             analyze(

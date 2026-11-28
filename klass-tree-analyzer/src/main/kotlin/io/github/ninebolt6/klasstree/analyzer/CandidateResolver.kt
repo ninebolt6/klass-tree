@@ -44,7 +44,7 @@ import org.jetbrains.kotlin.resolution.KtResolvableCall
 
 // Standalone sessions do not inherit Gradle compiler opt-in arguments, so these do not
 // invalidate an annotation use that the project's compilation accepts.
-private val OPT_IN_USAGE_DIAGNOSTICS = setOf("OPT_IN_USAGE", "OPT_IN_USAGE_ERROR", "OPT_IN_USAGE_FUTURE_ERROR")
+private const val OPT_IN_USAGE_ERROR = "OPT_IN_USAGE_ERROR"
 
 @OptIn(KaExperimentalApi::class)
 internal class CandidateResolver(
@@ -113,8 +113,7 @@ internal class CandidateResolver(
             expandedSymbol.takeIf {
                 candidate.element.diagnostics().none { diagnostic ->
                     diagnostic.severity == KaSeverity.ERROR &&
-                        !diagnostic.isSuppressed &&
-                        diagnostic.factoryName !in OPT_IN_USAGE_DIAGNOSTICS
+                        diagnostic.factoryName != OPT_IN_USAGE_ERROR
                 }
             }
         handleSymbol(
