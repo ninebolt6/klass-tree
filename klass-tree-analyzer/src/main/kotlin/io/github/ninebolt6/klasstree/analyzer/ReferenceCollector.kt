@@ -197,7 +197,7 @@ internal object ReferenceCollector {
                 override fun visitReferenceExpression(expression: KtReferenceExpression) {
                     when (expression) {
                         is KtOperationReferenceExpression -> {
-                            if (expression.text !in NON_CALLABLE_OPERATORS) {
+                            if (expression.operationSignTokenType == null || expression.isConventionOperator()) {
                                 result += OperatorCandidate(expression)
                             }
                         }
@@ -214,8 +214,6 @@ internal object ReferenceCollector {
         )
         return result
     }
-
-    private val NON_CALLABLE_OPERATORS = setOf("is", "!is", "as", "as?", "&&", "||", "?:", "!!")
 
     private fun shouldCollectType(type: KtUserType): Boolean =
         when {
