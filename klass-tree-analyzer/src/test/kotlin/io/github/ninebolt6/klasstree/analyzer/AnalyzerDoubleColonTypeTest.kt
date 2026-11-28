@@ -4,6 +4,7 @@ import io.github.ninebolt6.klasstree.graph.EdgeKind
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNotNull
+import kotlin.test.assertNull
 
 class AnalyzerDoubleColonTypeTest {
     @Test
@@ -89,6 +90,35 @@ class AnalyzerDoubleColonTypeTest {
             )
 
         assertNotNull(edge(result.graph, "com.example.Use", "com.example.Outer.Inner", EdgeKind.TYPE_REFERENCE))
+        assertEquals(0, result.stats.resolution.unresolved)
+        assertEquals(emptyList(), result.stats.resolution.analysisErrors)
+    }
+
+    @Test
+    fun `static fields in generic double colon receivers are not type references`() {
+        val result =
+            analyze(
+                module(
+                    ":app:main",
+                    "Holder.java" to """
+                package com.example;
+
+                public class Holder<T> {
+                    public static final int VALUE = 1;
+                }
+                """,
+                    "Model.kt" to """
+                package com.example
+
+                class Use {
+                    val reference = Holder<String>.VALUE::class
+                }
+                """,
+                ),
+            )
+
+        assertNotNull(edge(result.graph, "com.example.Use", "com.example.Holder", EdgeKind.PROPERTY_ACCESS))
+        assertNull(edge(result.graph, "com.example.Use", "com.example.Holder", EdgeKind.TYPE_REFERENCE))
         assertEquals(0, result.stats.resolution.unresolved)
         assertEquals(emptyList(), result.stats.resolution.analysisErrors)
     }
