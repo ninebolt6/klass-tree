@@ -6,6 +6,7 @@ import com.intellij.psi.PsiJavaCodeReferenceElement
 import com.intellij.psi.PsiLambdaExpression
 import com.intellij.psi.PsiMethodReferenceExpression
 import com.intellij.psi.PsiReferenceExpression
+import com.intellij.psi.util.PsiTreeUtil
 import io.github.ninebolt6.klasstree.graph.EdgeKind
 import org.jetbrains.kotlin.psi.KtAnnotationEntry
 import org.jetbrains.kotlin.psi.KtArrayAccessExpression
@@ -29,7 +30,6 @@ import org.jetbrains.kotlin.psi.KtTreeVisitorVoid
 import org.jetbrains.kotlin.psi.KtTypeReference
 import org.jetbrains.kotlin.psi.KtUserType
 import org.jetbrains.kotlin.psi.KtValueArgument
-import org.jetbrains.kotlin.psi.psiUtil.getQualifiedExpressionForSelectorOrThis
 import org.jetbrains.kotlin.psi.psiUtil.getStrictParentOfType
 import org.jetbrains.kotlin.resolution.KtResolvable
 import org.jetbrains.kotlin.resolution.KtResolvableCall
@@ -228,9 +228,13 @@ internal object ReferenceCollector {
         ) {
             return null
         }
-        val receiver = expression.getQualifiedExpressionForSelectorOrThis()
-        return if ((receiver.parent as? KtDoubleColonExpression)?.receiverExpression === receiver) {
-            expression.calleeExpression as? KtNameReferenceExpression
+        val receiver = expression.getStrictParentOfType<KtDoubleColonExpression>()?.receiverExpression
+        val isTypeReceiver =
+            receiver != null &&
+                (receiver === expression || PsiTreeUtil.isAncestor(receiver, expression, false))
+        return if (isTypeReceiver) {
+            ((receiver as? KtQualifiedExpression)?.selectorExpression as? KtNameReferenceExpression)
+                ?: expression.calleeExpression as? KtNameReferenceExpression
         } else {
             null
         }

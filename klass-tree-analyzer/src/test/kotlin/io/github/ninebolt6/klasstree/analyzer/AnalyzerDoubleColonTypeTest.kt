@@ -67,6 +67,33 @@ class AnalyzerDoubleColonTypeTest {
     }
 
     @Test
+    fun `generic outer nested class receivers produce type references`() {
+        val result =
+            analyze(
+                module(
+                    ":app:main",
+                    "Model.kt" to """
+                package com.example
+
+                class Outer<T> {
+                    inner class Inner {
+                        fun method() = 1
+                    }
+                }
+
+                class Use {
+                    val reference = Outer<String>.Inner::method
+                }
+                """,
+                ),
+            )
+
+        assertNotNull(edge(result.graph, "com.example.Use", "com.example.Outer.Inner", EdgeKind.TYPE_REFERENCE))
+        assertEquals(0, result.stats.resolution.unresolved)
+        assertEquals(emptyList(), result.stats.resolution.analysisErrors)
+    }
+
+    @Test
     fun `generic invocation receivers of double colon keep constructor calls`() {
         val result =
             analyze(
