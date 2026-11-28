@@ -13,6 +13,7 @@ import org.jetbrains.kotlin.psi.KtCallExpression
 import org.jetbrains.kotlin.psi.KtCallableReferenceExpression
 import org.jetbrains.kotlin.psi.KtConstructorDelegationCall
 import org.jetbrains.kotlin.psi.KtDestructuringDeclarationEntry
+import org.jetbrains.kotlin.psi.KtDoubleColonExpression
 import org.jetbrains.kotlin.psi.KtFile
 import org.jetbrains.kotlin.psi.KtForExpression
 import org.jetbrains.kotlin.psi.KtImportDirective
@@ -28,6 +29,7 @@ import org.jetbrains.kotlin.psi.KtTreeVisitorVoid
 import org.jetbrains.kotlin.psi.KtTypeReference
 import org.jetbrains.kotlin.psi.KtUserType
 import org.jetbrains.kotlin.psi.KtValueArgument
+import org.jetbrains.kotlin.psi.psiUtil.getQualifiedExpressionForSelectorOrThis
 import org.jetbrains.kotlin.psi.psiUtil.getStrictParentOfType
 import org.jetbrains.kotlin.resolution.KtResolvable
 import org.jetbrains.kotlin.resolution.KtResolvableCall
@@ -42,7 +44,7 @@ internal sealed interface KotlinSymbolCandidate : ReferenceCandidate {
 }
 
 internal data class TypeReferenceCandidate(
-    override val element: KtUserType,
+    override val element: KtResolvable,
 ) : KotlinSymbolCandidate {
     override val kind: EdgeKind get() = EdgeKind.TYPE_REFERENCE
 }
@@ -154,7 +156,10 @@ internal object ReferenceCollector {
 
                 override fun visitCallExpression(expression: KtCallExpression) {
                     if (expression.parent !is KtAnnotationEntry) {
-                        result += CallCandidate(expression)
+                        result +=
+                            doubleColonTypeReceiver(expression)
+                                ?.let(::TypeReferenceCandidate)
+                                ?: CallCandidate(expression)
                     }
                     super.visitCallExpression(expression)
                 }
@@ -213,6 +218,22 @@ internal object ReferenceCollector {
             },
         )
         return result
+    }
+
+    private fun doubleColonTypeReceiver(expression: KtCallExpression): KtNameReferenceExpression? {
+        if (
+            expression.valueArgumentList != null ||
+            expression.lambdaArguments.isNotEmpty() ||
+            expression.typeArguments.isEmpty()
+        ) {
+            return null
+        }
+        val receiver = expression.getQualifiedExpressionForSelectorOrThis()
+        return if ((receiver.parent as? KtDoubleColonExpression)?.receiverExpression === receiver) {
+            expression.calleeExpression as? KtNameReferenceExpression
+        } else {
+            null
+        }
     }
 
     private fun shouldCollectType(type: KtUserType): Boolean =
