@@ -33,7 +33,7 @@ class AnalyzerFirLazyResolutionTest {
     }
 
     @Test
-    fun `annotated constructor parameter types respect module dependencies`() {
+    fun `constructor parameter types respect module dependencies`() {
         val result =
             analyze(
                 module(":first:main", "ArticleId.kt" to "package com.example\nclass ArticleId"),
