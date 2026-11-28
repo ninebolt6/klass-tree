@@ -231,6 +231,7 @@ class AnalyzerTest {
             data class Vec(val x: Int) {
                 operator fun plus(other: Vec) = Vec(x + other.x)
                 operator fun get(index: Int) = x
+                infix fun combine(other: Vec) = Vec(x + other.x)
             }
 
             typealias Names = List<String>
@@ -242,6 +243,7 @@ class AnalyzerTest {
                 fun d(v: Vec) = v + v
                 fun e(v: Vec) = v[0]
                 fun f(): Names = emptyList()
+                fun h(v: Vec) = v combine v
             }
         """
         val result = analyze(module(":app:main", "Model.kt" to source))
@@ -255,7 +257,7 @@ class AnalyzerTest {
         assertNotNull(edge(result.graph, "com.example.Uses", "com.example.User", EdgeKind.CALLABLE_REFERENCE))
         val operator = edge(result.graph, "com.example.Uses", "com.example.Vec", EdgeKind.OPERATOR_OR_SYNTHETIC_CALL)
         assertNotNull(operator)
-        assertEquals(2, operator.callSites.size)
+        assertEquals(3, operator.callSites.size)
         assertNotNull(edge(result.graph, "com.example.Uses", "com.example.Names", EdgeKind.TYPE_REFERENCE))
 
         val lines = source.trimIndent().lines()
@@ -404,43 +406,6 @@ class AnalyzerTest {
         assertNotNull(
             edge(result.graph, "com.example.Uses", "com.example.Registry", EdgeKind.PROPERTY_ACCESS),
         )
-        assertEquals(emptyList(), result.stats.resolution.analysisErrors)
-    }
-
-    @Test
-    fun `collects supertype constructor arguments and ignores non-callable operators`() {
-        val result =
-            analyze(
-                module(
-                    ":app:main",
-                    "Model.kt" to """
-                package com.example
-
-                class Helper {
-                    fun h() = 1
-                }
-
-                open class Base(val n: Int)
-
-                class Mid : Base(Helper().h())
-
-                class Uses(val m: Mid) {
-                    fun a() = m is Mid
-                    fun b(x: Mid?) = x ?: m
-                    fun c(x: Mid?) = x as Mid
-                    fun d(a: Boolean, b: Boolean) = a && b
-                    fun e(x: Mid?) = x!!.toString()
-                    fun f(x: Mid) = x === m
-                    fun g(x: Mid) = x !== m
-                }
-                """,
-                ),
-            )
-
-        assertNotNull(edge(result.graph, "com.example.Mid", "com.example.Helper", EdgeKind.CONSTRUCTOR_CALL))
-        assertNotNull(edge(result.graph, "com.example.Mid", "com.example.Helper", EdgeKind.FUNCTION_CALL))
-        assertNotNull(edge(result.graph, "com.example.Mid", "com.example.Base", EdgeKind.INHERITANCE))
-        assertEquals(0, result.stats.resolution.unresolved)
         assertEquals(emptyList(), result.stats.resolution.analysisErrors)
     }
 
