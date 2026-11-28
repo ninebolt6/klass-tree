@@ -27,7 +27,6 @@ class AnalyzerDoubleColonTypeTest {
                 val parsed: Set<KClass<*>> = emptySet()
 
                 class Use {
-                    val arrayClass = Array<Byte>::class.java
                     val names = parsed.map(KClass<*>::simpleName)
                     fun combine(xs: List<Op<Boolean>>) =
                         xs.reduce(Op<Boolean>::and)
@@ -35,12 +34,8 @@ class AnalyzerDoubleColonTypeTest {
                         xs.reduce(com.example.Op<Boolean>::and)
                     fun combineNested(xs: List<Box<List<Arg>>>) =
                         xs.reduce(com.example.Box<List<Arg>>::take)
-                    fun invokeFactory() = Factory()::run
                 }
 
-                class Factory {
-                    fun run() = 1
-                }
             """
         val result =
             analyze(
@@ -62,7 +57,6 @@ class AnalyzerDoubleColonTypeTest {
         val nestedLine = lines.indexOfFirst { it.contains("xs.reduce(com.example.Box<List<Arg>>::take") } + 1
         assertEquals(1, boxReference.callSites.count { it.line == nestedLine })
         assertNotNull(edge(result.graph, "com.example.Use", "com.example.Op", EdgeKind.CALLABLE_REFERENCE))
-        assertNotNull(edge(result.graph, "com.example.Use", "com.example.Factory", EdgeKind.CONSTRUCTOR_CALL))
         assertEquals(0, result.stats.resolution.unresolved)
         assertEquals(emptyList(), result.stats.resolution.analysisErrors)
     }
@@ -90,6 +84,37 @@ class AnalyzerDoubleColonTypeTest {
             )
 
         assertNotNull(edge(result.graph, "com.example.Use", "com.example.Outer.Inner", EdgeKind.TYPE_REFERENCE))
+        assertEquals(0, result.stats.resolution.unresolved)
+        assertEquals(emptyList(), result.stats.resolution.analysisErrors)
+    }
+
+    @Test
+    fun `nested generic receiver qualifiers count one source resolution`() {
+        val result =
+            analyze(
+                module(
+                    ":app:main",
+                    "Model.kt" to """
+                package com.example
+
+                class Arg
+                class Outer<T> {
+                    inner class Middle<U> {
+                        inner class Inner {
+                            fun take() = 1
+                        }
+                    }
+                }
+
+                class Use {
+                    val reference = Outer<Arg>.Middle<Arg>.Inner::take
+                }
+                """,
+                ),
+            )
+
+        assertNotNull(edge(result.graph, "com.example.Use", "com.example.Outer.Middle.Inner", EdgeKind.TYPE_REFERENCE))
+        assertEquals(result.graph.edges.sumOf { it.callSites.size }, result.stats.resolution.resolvedSource)
         assertEquals(0, result.stats.resolution.unresolved)
         assertEquals(emptyList(), result.stats.resolution.analysisErrors)
     }

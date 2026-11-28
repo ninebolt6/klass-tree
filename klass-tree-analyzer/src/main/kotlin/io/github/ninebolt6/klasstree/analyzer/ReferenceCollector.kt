@@ -156,10 +156,12 @@ internal object ReferenceCollector {
 
                 override fun visitCallExpression(expression: KtCallExpression) {
                     if (expression.parent !is KtAnnotationEntry) {
-                        result +=
-                            doubleColonTypeReceiver(expression)
-                                ?.let(::TypeReferenceCandidate)
-                                ?: CallCandidate(expression)
+                        val typeReceiver = doubleColonTypeReceiver(expression)
+                        when {
+                            typeReceiver != null -> result += TypeReferenceCandidate(typeReceiver)
+                            isDoubleColonTypeReceiverPart(expression) -> Unit
+                            else -> result += CallCandidate(expression)
+                        }
                     }
                     super.visitCallExpression(expression)
                 }
@@ -221,24 +223,50 @@ internal object ReferenceCollector {
     }
 
     private fun doubleColonTypeReceiver(expression: KtCallExpression): KtNameReferenceExpression? {
-        if (
-            expression.valueArgumentList != null ||
-            expression.lambdaArguments.isNotEmpty() ||
-            expression.typeArguments.isEmpty()
-        ) {
+        if (!isTypeReceiverCall(expression)) {
             return null
         }
         val receiver = expression.getStrictParentOfType<KtDoubleColonExpression>()?.receiverExpression
-        val isTypeReceiver =
-            receiver != null &&
-                (receiver === expression || PsiTreeUtil.isAncestor(receiver, expression, false))
-        return if (isTypeReceiver) {
+        return if (rightmostTypeReceiverCall(receiver) === expression) {
             ((receiver as? KtQualifiedExpression)?.selectorExpression as? KtNameReferenceExpression)
                 ?: expression.calleeExpression as? KtNameReferenceExpression
         } else {
             null
         }
     }
+
+    private fun isDoubleColonTypeReceiverPart(expression: KtCallExpression): Boolean {
+        if (!isTypeReceiverCall(expression)) {
+            return false
+        }
+        val receiver = expression.getStrictParentOfType<KtDoubleColonExpression>()?.receiverExpression
+        return receiver != null && PsiTreeUtil.isAncestor(receiver, expression, false)
+    }
+
+    private fun rightmostTypeReceiverCall(element: PsiElement?): KtCallExpression? =
+        when (element) {
+            is KtQualifiedExpression -> {
+                val selector = element.selectorExpression
+                when {
+                    selector is KtCallExpression && isTypeReceiverCall(selector) -> selector
+                    selector is KtCallExpression -> null
+                    else -> rightmostTypeReceiverCall(element.receiverExpression)
+                }
+            }
+
+            is KtCallExpression -> {
+                element.takeIf(::isTypeReceiverCall)
+            }
+
+            else -> {
+                null
+            }
+        }
+
+    private fun isTypeReceiverCall(expression: KtCallExpression): Boolean =
+        expression.valueArgumentList == null &&
+            expression.lambdaArguments.isEmpty() &&
+            expression.typeArguments.isNotEmpty()
 
     private fun shouldCollectType(type: KtUserType): Boolean =
         when {
