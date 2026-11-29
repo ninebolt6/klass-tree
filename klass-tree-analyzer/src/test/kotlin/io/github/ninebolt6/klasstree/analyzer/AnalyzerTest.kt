@@ -1,12 +1,9 @@
 package io.github.ninebolt6.klasstree.analyzer
 
 import io.github.ninebolt6.klasstree.graph.AnalysisSpec
-import io.github.ninebolt6.klasstree.graph.DependencyGraph
 import io.github.ninebolt6.klasstree.graph.EdgeKind
-import io.github.ninebolt6.klasstree.graph.GraphEdge
 import io.github.ninebolt6.klasstree.graph.ModuleSpec
 import io.github.ninebolt6.klasstree.graph.NodeKind
-import java.io.File
 import java.nio.file.Files
 import java.nio.file.Path
 import kotlin.test.Test
