@@ -104,15 +104,18 @@ object DotExporter {
         }
 
     private fun clusterIds(modules: List<String>): Map<String, String> =
-        modules
-            .fold(emptyMap<String, String>() to emptySet<String>()) { (ids, used), module ->
+        buildMap {
+            val used = HashSet<String>()
+            modules.forEach { module ->
                 val base = "cluster_" + module.replace(Regex("[^A-Za-z0-9_]"), "_")
                 val id =
                     generateSequence(1) { it + 1 }
                         .map { suffix -> if (suffix == 1) base else "${base}_$suffix" }
                         .first { it !in used }
-                (ids + (module to id)) to (used + id)
-            }.first
+                put(module, id)
+                used += id
+            }
+        }
 
     private fun quote(value: String): String =
         buildString {
