@@ -52,7 +52,8 @@ internal object KotlinProjectScanner {
                         }
                     val associatedModuleIds =
                         compilation.allAssociatedCompilations
-                            .mapTo(LinkedHashSet()) { moduleId(project.path, it.defaultSourceSet.name) }
+                            .map { moduleId(project.path, it.defaultSourceSet.name) }
+                            .distinct()
                     val taskName = "klassTreeModuleSpec${sourceSet.name.replaceFirstChar { it.uppercase() }}"
                     val moduleTask =
                         project.tasks.register(taskName, KlassTreeModuleSpecTask::class.java) { task ->

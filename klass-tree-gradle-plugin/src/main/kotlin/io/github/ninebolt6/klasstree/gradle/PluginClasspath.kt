@@ -6,8 +6,6 @@ import java.io.File
 internal object PluginClasspath {
     fun resolve(): List<File> {
         val loader = KlassTreePlugin::class.java.classLoader
-        val files = LinkedHashSet<File>()
-
         val representativeClasses =
             listOfNotNull(
                 io.github.ninebolt6.klasstree.graph.AnalysisSpec::class.java,
@@ -17,14 +15,20 @@ internal object PluginClasspath {
                     Class.forName("io.github.ninebolt6.klasstree.analyzer.AnalyzerMainKt", false, loader)
                 }.getOrNull(),
             )
-        representativeClasses.forEach { type ->
-            type.protectionDomain?.codeSource?.location?.let { location ->
-                try {
-                    files += File(location.toURI())
-                } catch (_: Exception) {
-                }
-            }
-        }
+        val files =
+            representativeClasses
+                .mapNotNull { type ->
+                    type.protectionDomain
+                        ?.codeSource
+                        ?.location
+                        ?.let { location ->
+                            try {
+                                File(location.toURI())
+                            } catch (_: Exception) {
+                                null
+                            }
+                        }
+                }.distinct()
 
         return files
             .filter { it.exists() }

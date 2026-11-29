@@ -5,19 +5,27 @@ import io.github.ninebolt6.klasstree.graph.ModuleSpec
 internal object ModuleSpecs {
     fun build(candidates: List<AnalysisModuleCandidate>): List<ModuleSpec> {
         val sortedCandidates = candidates.sortedBy { it.moduleId }
-        val includedIds = sortedCandidates.mapTo(LinkedHashSet()) { it.moduleId }
-        val moduleNameCounts = mutableMapOf<String, Int>()
+        val includedIds = sortedCandidates.map { it.moduleId }.toSet()
+        val uniqueModuleNames =
+            sortedCandidates
+                .groupBy { it.moduleName }
+                .flatMap { (moduleName, group) ->
+                    group.mapIndexed { index, candidate ->
+                        val suffix = if (index == 0) "" else "_${index + 1}"
+                        candidate.moduleId to moduleName + suffix
+                    }
+                }.toMap()
 
         return sortedCandidates.map { candidate ->
-            val dependencyIds = LinkedHashSet<String>()
-            dependencyIds += candidate.associatedModuleIds
-            candidate.projectDependencyPaths.mapTo(dependencyIds) { moduleId(it, "main") }
-            if (candidate.sourceSetName != "main") {
-                dependencyIds += moduleId(candidate.projectPath, "main")
-            }
-
-            val count = moduleNameCounts.merge(candidate.moduleName, 1, Int::plus) ?: 1
-            val uniqueModuleName = if (count == 1) candidate.moduleName else "${candidate.moduleName}_$count"
+            val dependencyIds =
+                buildSet {
+                    addAll(candidate.associatedModuleIds)
+                    addAll(candidate.projectDependencyPaths.map { moduleId(it, "main") })
+                    if (candidate.sourceSetName != "main") {
+                        add(moduleId(candidate.projectPath, "main"))
+                    }
+                }
+            val uniqueModuleName = uniqueModuleNames.getValue(candidate.moduleId)
 
             ModuleSpec(
                 id = candidate.moduleId,
