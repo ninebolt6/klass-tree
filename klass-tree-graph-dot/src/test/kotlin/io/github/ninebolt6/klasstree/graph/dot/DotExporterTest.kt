@@ -66,7 +66,7 @@ class DotExporterTest {
     @Test
     fun `dot keeps modules separate when sanitized cluster names collide`() {
         val nodes =
-            listOf("a-b", "a_b", "a_b_2").map { module ->
+            listOf("a_b_2", "a-b", "a_b").map { module ->
                 GraphNode(
                     id = "$module:src/X.kt#CLASS:p.X$module",
                     kind = NodeKind.CLASS,
@@ -77,9 +77,9 @@ class DotExporterTest {
             }
         val dot = DotExporter.render(graph.copy(nodes = nodes, edges = emptyList()))
 
-        assertTrue(dot.contains("subgraph cluster_a_b {"))
-        assertTrue(dot.contains("subgraph cluster_a_b_2 {"))
-        assertTrue(dot.contains("subgraph cluster_a_b_2_2 {"))
+        assertTrue(dot.contains("subgraph cluster_a_b {\n    label=\"a-b\";"))
+        assertTrue(dot.contains("subgraph cluster_a_b_2 {\n    label=\"a_b\";"))
+        assertTrue(dot.contains("subgraph cluster_a_b_2_2 {\n    label=\"a_b_2\";"))
         assertTrue(Regex("subgraph cluster_").findAll(dot).count() == 3)
     }
 
