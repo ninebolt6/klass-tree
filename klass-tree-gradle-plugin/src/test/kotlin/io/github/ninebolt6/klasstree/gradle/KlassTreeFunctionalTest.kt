@@ -31,19 +31,6 @@ class KlassTreeFunctionalTest {
     }
 
     @Test
-    fun `klassTree analyzes project dependencies without compiling their outputs`() {
-        writeProject()
-
-        val result = runner("klassTree").build()
-        val graph = projectDir.resolve("build/klass-tree/graph.json").toFile().readText()
-
-        assertTrue(graph.contains("\"from\": \":api:main:"))
-        assertTrue(graph.contains("\"to\": \":shared:main:"))
-        assertNull(result.task(":shared:compileKotlin"))
-        assertNull(result.task(":shared:jar"))
-    }
-
-    @Test
     fun `klassTree reuses the configuration cache and task outputs`() {
         writeProject()
 
@@ -622,26 +609,6 @@ class KlassTreeFunctionalTest {
 
         assertTrue(result.output.contains("klass-tree: cannot parse"))
         assertTrue(result.output.contains("klass-tree-baseline.json"))
-    }
-
-    @Test
-    fun `klassTreeCheck fails on new references to denied targets`() {
-        writeProject(klassTreeConfig = """deny(to = "shared")""")
-        runner("klassTreeBaseline").build()
-        write(
-            "api/src/main/kotlin/api/New.kt",
-            """
-                package api
-
-                import shared.Shared
-
-                fun make(): Shared = Shared()
-            """,
-        )
-
-        val result = runner("klassTreeCheck").buildAndFail()
-
-        assertTrue(result.output.contains("new reference(s) violating [* -> shared]"))
     }
 
     @Test

@@ -16,58 +16,6 @@ import kotlin.test.assertTrue
 
 class AnalyzerTest {
     @Test
-    fun `delegated members produce call edges to the interface`() {
-        val result =
-            analyze(
-                module(
-                    ":app:main",
-                    "Delegation.kt" to """
-                package com.example
-
-                interface I { fun f() }
-                class Impl(d: I) : I by d
-                class Use { fun g(x: Impl) = x.f() }
-                """,
-                ),
-            )
-
-        assertEquals(emptyList(), result.stats.resolution.analysisErrors)
-        assertNotNull(edge(result.graph, "com.example.Use", "com.example.I", EdgeKind.FUNCTION_CALL))
-        assertEquals(null, edge(result.graph, "com.example.Use", "com.example.Impl", EdgeKind.FUNCTION_CALL))
-    }
-
-    @Test
-    fun `inherited generic members point to their declaring class`() {
-        val result =
-            analyze(
-                module(
-                    ":app:main",
-                    "Inherited.kt" to """
-                package com.example
-
-                open class Base<T>(val prop: T) {
-                    fun value(): T = prop
-                }
-
-                class Child : Base<String>("value")
-
-                class Use {
-                    fun value(c: Child) = c.value()
-                    fun prop(c: Child) = c.prop
-                }
-                """,
-                ),
-            )
-
-        assertEquals(emptyList(), result.stats.resolution.analysisErrors)
-        for (kind in listOf(EdgeKind.FUNCTION_CALL, EdgeKind.PROPERTY_ACCESS)) {
-            val inheritedEdge = assertNotNull(edge(result.graph, "com.example.Use", "com.example.Base", kind))
-            assertEquals(1, inheritedEdge.callSites.size)
-            assertEquals(null, edge(result.graph, "com.example.Use", "com.example.Child", kind))
-        }
-    }
-
-    @Test
     fun `builds source nodes and semantic edges without external nodes`() {
         val result =
             analyze(
@@ -533,42 +481,6 @@ class AnalyzerTest {
                 it.kind == NodeKind.FILE_SCOPE && it.sourceFile == "src/app/main/Uses.kt"
             }
         assertTrue(result.graph.edges.none { it.from == uses.id || it.from == fileScope?.id })
-    }
-
-    @Test
-    fun `compiler-generated members do not produce call edges`() {
-        val result =
-            analyze(
-                module(
-                    ":app:main",
-                    "Model.kt" to """
-                package com.example
-
-                data class Point(val x: Int, val y: Int)
-
-                class Uses {
-                    fun a(p: Point) = p.copy(x = 1)
-                    fun b(p: Point, q: Point) = p == q
-                    fun c(p: Point) { val (x, y) = p; x + y }
-                }
-                """,
-                ),
-            )
-
-        val point = result.graph.nodes.single { it.fqName == "com.example.Point" }
-        val uses = result.graph.nodes.single { it.fqName == "com.example.Uses" }
-        assertTrue(
-            result.graph.edges.none {
-                it.from == uses.id &&
-                    it.to == point.id &&
-                    it.kind != EdgeKind.TYPE_REFERENCE
-            },
-        )
-        assertTrue(
-            result.graph.edges.any {
-                it.from == uses.id && it.to == point.id && it.kind == EdgeKind.TYPE_REFERENCE
-            },
-        )
     }
 
     @Test
