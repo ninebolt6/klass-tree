@@ -6,6 +6,7 @@ import com.intellij.psi.PsiJavaCodeReferenceElement
 import com.intellij.psi.PsiLambdaExpression
 import com.intellij.psi.PsiMethodReferenceExpression
 import com.intellij.psi.PsiReferenceExpression
+import com.intellij.psi.util.PsiTreeUtil
 import io.github.ninebolt6.klasstree.graph.EdgeKind
 import org.jetbrains.kotlin.psi.KtAnnotationEntry
 import org.jetbrains.kotlin.psi.KtArrayAccessExpression
@@ -13,6 +14,7 @@ import org.jetbrains.kotlin.psi.KtCallExpression
 import org.jetbrains.kotlin.psi.KtCallableReferenceExpression
 import org.jetbrains.kotlin.psi.KtConstructorDelegationCall
 import org.jetbrains.kotlin.psi.KtDestructuringDeclarationEntry
+import org.jetbrains.kotlin.psi.KtDoubleColonExpression
 import org.jetbrains.kotlin.psi.KtFile
 import org.jetbrains.kotlin.psi.KtForExpression
 import org.jetbrains.kotlin.psi.KtImportDirective
@@ -43,7 +45,7 @@ internal sealed interface KotlinSymbolCandidate : ReferenceCandidate {
 }
 
 internal data class TypeReferenceCandidate(
-    override val element: KtUserType,
+    override val element: KtResolvable,
 ) : KotlinSymbolCandidate {
     override val kind: EdgeKind get() = EdgeKind.TYPE_REFERENCE
 }
@@ -155,7 +157,12 @@ internal object ReferenceCollector {
 
                 override fun visitCallExpression(expression: KtCallExpression) {
                     if (expression.parent !is KtAnnotationEntry) {
-                        result += CallCandidate(expression)
+                        val typeReceiver = doubleColonTypeReceiver(expression)
+                        when {
+                            typeReceiver != null -> result += TypeReferenceCandidate(typeReceiver)
+                            isDoubleColonTypeReceiverPart(expression) -> Unit
+                            else -> result += CallCandidate(expression)
+                        }
                     }
                     super.visitCallExpression(expression)
                 }
@@ -215,6 +222,52 @@ internal object ReferenceCollector {
         )
         return result
     }
+
+    private fun doubleColonTypeReceiver(expression: KtCallExpression): KtNameReferenceExpression? {
+        if (!isTypeReceiverCall(expression)) {
+            return null
+        }
+        val receiver = expression.getStrictParentOfType<KtDoubleColonExpression>()?.receiverExpression
+        return if (rightmostTypeReceiverCall(receiver) === expression) {
+            ((receiver as? KtQualifiedExpression)?.selectorExpression as? KtNameReferenceExpression)
+                ?: expression.calleeExpression as? KtNameReferenceExpression
+        } else {
+            null
+        }
+    }
+
+    private fun isDoubleColonTypeReceiverPart(expression: KtCallExpression): Boolean {
+        if (!isTypeReceiverCall(expression)) {
+            return false
+        }
+        val receiver = expression.getStrictParentOfType<KtDoubleColonExpression>()?.receiverExpression
+        return receiver != null && PsiTreeUtil.isAncestor(receiver, expression, false)
+    }
+
+    private fun rightmostTypeReceiverCall(element: PsiElement?): KtCallExpression? =
+        when (element) {
+            is KtQualifiedExpression -> {
+                val selector = element.selectorExpression
+                when {
+                    selector is KtCallExpression && isTypeReceiverCall(selector) -> selector
+                    selector is KtCallExpression -> null
+                    else -> rightmostTypeReceiverCall(element.receiverExpression)
+                }
+            }
+
+            is KtCallExpression -> {
+                element.takeIf(::isTypeReceiverCall)
+            }
+
+            else -> {
+                null
+            }
+        }
+
+    private fun isTypeReceiverCall(expression: KtCallExpression): Boolean =
+        expression.valueArgumentList == null &&
+            expression.lambdaArguments.isEmpty() &&
+            expression.typeArguments.isNotEmpty()
 
     private fun shouldCollectType(type: KtUserType): Boolean =
         when {

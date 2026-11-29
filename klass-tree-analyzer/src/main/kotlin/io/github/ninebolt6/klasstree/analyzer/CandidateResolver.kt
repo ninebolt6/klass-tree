@@ -71,8 +71,13 @@ internal class CandidateResolver(
 
     context(session: KaSession)
     private fun resolveSymbolCandidate(candidate: KotlinSymbolCandidate) {
+        val symbol = candidate.element.resolveSuccessfulSymbol()
+        if (candidate.kind == EdgeKind.TYPE_REFERENCE && symbol != null && symbol !is KaClassLikeSymbol) {
+            stats.skipped++
+            return
+        }
         handleSymbol(
-            symbol = candidate.element.resolveSuccessfulSymbol(),
+            symbol = symbol,
             element = candidate.element,
             kind = candidate.kind,
         )
