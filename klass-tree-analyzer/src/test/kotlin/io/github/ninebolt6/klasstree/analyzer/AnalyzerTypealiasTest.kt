@@ -35,6 +35,29 @@ class AnalyzerTypealiasTest {
     }
 
     @Test
+    fun `typealias annotations resolve to the underlying source annotation class`() {
+        val result =
+            analyze(
+                module(
+                    ":app:main",
+                    "Aliases.kt" to """
+                package com.example
+
+                annotation class Marker
+                typealias Alias = Marker
+
+                @Alias
+                class Annotated
+                """,
+                ),
+            )
+
+        assertNotNull(edge(result.graph, "com.example.Annotated", "com.example.Marker", EdgeKind.ANNOTATION))
+        assertEquals(0, result.stats.resolution.unresolved)
+        assertEquals(emptyList(), result.stats.resolution.analysisErrors)
+    }
+
+    @Test
     fun `typealias library constructors count as external like direct constructors`() {
         fun resolve(constructor: String) =
             analyze(
