@@ -20,9 +20,9 @@ object DotExporter {
             appendLine("  edge [fontname=\"Helvetica\", fontsize=8];")
             appendLine()
 
-            val byModule = graph.nodes.groupBy { it.module }
-            val clusterIds = clusterIds(byModule.keys.sorted())
-            byModule.toSortedMap().forEach { (module, moduleNodes) ->
+            val byModule = graph.nodes.groupBy { it.module }.toSortedMap()
+            val clusterIds = clusterIds(byModule.keys.toList())
+            byModule.forEach { (module, moduleNodes) ->
                 appendLine("  subgraph ${clusterIds.getValue(module)} {")
                 appendLine("    label=${quote(module)};")
                 appendLine("    style=\"rounded,dashed\";")
