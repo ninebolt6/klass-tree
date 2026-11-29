@@ -460,11 +460,9 @@ class AnalyzerTest {
 
                 val byId = result.graph.nodes.associateBy { it.id }
                 val sharedClass = result.graph.nodes.single { it.fqName == "com.example.Shared" }
-                assertTrue(
-                    result.graph.edges
-                        .filter { it.to == sharedClass.id }
-                        .all { byId.getValue(it.from).module == owner },
-                )
+                val sharedEdges = result.graph.edges.filter { it.to == sharedClass.id }
+                assertTrue(sharedEdges.isNotEmpty())
+                assertTrue(sharedEdges.all { byId.getValue(it.from).module == owner })
             }
         } finally {
             root.toFile().deleteRecursively()
