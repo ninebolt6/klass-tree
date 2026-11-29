@@ -129,99 +129,98 @@ internal data class JavaLambdaCandidate(
 ) : JavaCandidate
 
 internal object ReferenceCollector {
-    fun collect(file: KtFile): List<ReferenceCandidate> {
-        val result = mutableListOf<ReferenceCandidate>()
-        file.accept(
-            object : KtTreeVisitorVoid() {
-                override fun visitUserType(type: KtUserType) {
-                    if (shouldCollectType(type)) result += TypeReferenceCandidate(type)
-                    super.visitUserType(type)
-                }
-
-                override fun visitSuperTypeListEntry(superTypeListEntry: KtSuperTypeListEntry) {
-                    result += InheritanceCandidate(superTypeListEntry)
-                    super.visitSuperTypeListEntry(superTypeListEntry)
-                }
-
-                override fun visitSuperTypeCallEntry(call: KtSuperTypeCallEntry) {
-                    result += ConstructorCallCandidate(call.calleeExpression)
-                    super.visitSuperTypeCallEntry(call)
-                }
-
-                override fun visitConstructorDelegationCall(call: KtConstructorDelegationCall) {
-                    if (!call.isImplicit()) {
-                        call.calleeExpression?.let { result += ConstructorCallCandidate(it) }
+    fun collect(file: KtFile): List<ReferenceCandidate> =
+        buildList {
+            file.accept(
+                object : KtTreeVisitorVoid() {
+                    override fun visitUserType(type: KtUserType) {
+                        if (shouldCollectType(type)) add(TypeReferenceCandidate(type))
+                        super.visitUserType(type)
                     }
-                    super.visitConstructorDelegationCall(call)
-                }
 
-                override fun visitCallExpression(expression: KtCallExpression) {
-                    if (expression.parent !is KtAnnotationEntry) {
-                        val typeReceiver = doubleColonTypeReceiver(expression)
-                        when {
-                            typeReceiver != null -> result += TypeReferenceCandidate(typeReceiver)
-                            isDoubleColonTypeReceiverPart(expression) -> Unit
-                            else -> result += CallCandidate(expression)
+                    override fun visitSuperTypeListEntry(superTypeListEntry: KtSuperTypeListEntry) {
+                        add(InheritanceCandidate(superTypeListEntry))
+                        super.visitSuperTypeListEntry(superTypeListEntry)
+                    }
+
+                    override fun visitSuperTypeCallEntry(call: KtSuperTypeCallEntry) {
+                        add(ConstructorCallCandidate(call.calleeExpression))
+                        super.visitSuperTypeCallEntry(call)
+                    }
+
+                    override fun visitConstructorDelegationCall(call: KtConstructorDelegationCall) {
+                        if (!call.isImplicit()) {
+                            call.calleeExpression?.let { add(ConstructorCallCandidate(it)) }
                         }
+                        super.visitConstructorDelegationCall(call)
                     }
-                    super.visitCallExpression(expression)
-                }
 
-                override fun visitAnnotationEntry(annotationEntry: KtAnnotationEntry) {
-                    result += AnnotationCandidate(annotationEntry)
-                    super.visitAnnotationEntry(annotationEntry)
-                }
-
-                override fun visitQualifiedExpression(expression: KtQualifiedExpression) {
-                    if (shouldCollectQualified(expression)) result += PropertyCandidate(expression)
-                    super.visitQualifiedExpression(expression)
-                }
-
-                override fun visitCallableReferenceExpression(expression: KtCallableReferenceExpression) {
-                    result += CallableReferenceCandidate(expression)
-                    super.visitCallableReferenceExpression(expression)
-                }
-
-                override fun visitArrayAccessExpression(expression: KtArrayAccessExpression) {
-                    result += OperatorCandidate(expression)
-                    super.visitArrayAccessExpression(expression)
-                }
-
-                override fun visitPropertyDelegate(propertyDelegate: KtPropertyDelegate) {
-                    result += OperatorCandidate(propertyDelegate)
-                    super.visitPropertyDelegate(propertyDelegate)
-                }
-
-                override fun visitForExpression(forExpression: KtForExpression) {
-                    result += OperatorCandidate(forExpression)
-                    super.visitForExpression(forExpression)
-                }
-
-                override fun visitDestructuringDeclarationEntry(entry: KtDestructuringDeclarationEntry) {
-                    result += OperatorCandidate(entry)
-                    super.visitDestructuringDeclarationEntry(entry)
-                }
-
-                override fun visitReferenceExpression(expression: KtReferenceExpression) {
-                    when (expression) {
-                        is KtOperationReferenceExpression -> {
-                            if (expression.operationSignTokenType == null || expression.isConventionOperator()) {
-                                result += OperatorCandidate(expression)
+                    override fun visitCallExpression(expression: KtCallExpression) {
+                        if (expression.parent !is KtAnnotationEntry) {
+                            val typeReceiver = doubleColonTypeReceiver(expression)
+                            when {
+                                typeReceiver != null -> add(TypeReferenceCandidate(typeReceiver))
+                                isDoubleColonTypeReceiverPart(expression) -> Unit
+                                else -> add(CallCandidate(expression))
                             }
                         }
+                        super.visitCallExpression(expression)
+                    }
 
-                        is KtNameReferenceExpression -> {
-                            if (shouldCollectName(expression)) {
-                                result += PropertyCandidate(expression)
+                    override fun visitAnnotationEntry(annotationEntry: KtAnnotationEntry) {
+                        add(AnnotationCandidate(annotationEntry))
+                        super.visitAnnotationEntry(annotationEntry)
+                    }
+
+                    override fun visitQualifiedExpression(expression: KtQualifiedExpression) {
+                        if (shouldCollectQualified(expression)) add(PropertyCandidate(expression))
+                        super.visitQualifiedExpression(expression)
+                    }
+
+                    override fun visitCallableReferenceExpression(expression: KtCallableReferenceExpression) {
+                        add(CallableReferenceCandidate(expression))
+                        super.visitCallableReferenceExpression(expression)
+                    }
+
+                    override fun visitArrayAccessExpression(expression: KtArrayAccessExpression) {
+                        add(OperatorCandidate(expression))
+                        super.visitArrayAccessExpression(expression)
+                    }
+
+                    override fun visitPropertyDelegate(propertyDelegate: KtPropertyDelegate) {
+                        add(OperatorCandidate(propertyDelegate))
+                        super.visitPropertyDelegate(propertyDelegate)
+                    }
+
+                    override fun visitForExpression(forExpression: KtForExpression) {
+                        add(OperatorCandidate(forExpression))
+                        super.visitForExpression(forExpression)
+                    }
+
+                    override fun visitDestructuringDeclarationEntry(entry: KtDestructuringDeclarationEntry) {
+                        add(OperatorCandidate(entry))
+                        super.visitDestructuringDeclarationEntry(entry)
+                    }
+
+                    override fun visitReferenceExpression(expression: KtReferenceExpression) {
+                        when (expression) {
+                            is KtOperationReferenceExpression -> {
+                                if (expression.operationSignTokenType == null || expression.isConventionOperator()) {
+                                    add(OperatorCandidate(expression))
+                                }
+                            }
+
+                            is KtNameReferenceExpression -> {
+                                if (shouldCollectName(expression)) {
+                                    add(PropertyCandidate(expression))
+                                }
                             }
                         }
+                        super.visitReferenceExpression(expression)
                     }
-                    super.visitReferenceExpression(expression)
-                }
-            },
-        )
-        return result
-    }
+                },
+            )
+        }
 
     private fun doubleColonTypeReceiver(expression: KtCallExpression): KtNameReferenceExpression? {
         if (!isTypeReceiverCall(expression)) {

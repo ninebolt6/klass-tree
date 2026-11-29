@@ -88,16 +88,13 @@ class Analyzer {
     ): List<SourceFileInfo> {
         val filesByModuleName = session.modulesWithFiles.mapKeys { (module, _) -> module.name }
         val projectRoot = Path.of(spec.projectRoot).toAbsolutePath().normalize()
-        val result = mutableListOf<SourceFileInfo>()
-        val claimed = HashSet<Path>()
-
-        for (moduleSpec in spec.modules) {
-            val psiFiles = filesByModuleName[moduleSpec.moduleName] ?: continue
-            for (psiFile in psiFiles) {
-                toSourceFileInfo(moduleSpec, psiFile, spec, projectRoot, claimed)?.let(result::add)
-            }
-        }
-        return result.sortedWith(compareBy({ it.module.id }, { it.relativePath }))
+        return spec.modules
+            .flatMap { moduleSpec ->
+                filesByModuleName[moduleSpec.moduleName].orEmpty().mapNotNull { psiFile ->
+                    toSourceFileInfo(moduleSpec, psiFile, spec, projectRoot)
+                }
+            }.distinctBy { it.absolutePath }
+            .sortedWith(compareBy({ it.module.id }, { it.relativePath }))
     }
 
     private fun toSourceFileInfo(
@@ -105,7 +102,6 @@ class Analyzer {
         psiFile: PsiFile,
         spec: AnalysisSpec,
         projectRoot: Path,
-        claimed: MutableSet<Path>,
     ): SourceFileInfo? {
         val file =
             when {
@@ -114,7 +110,7 @@ class Analyzer {
                 else -> null
             }
         val absolutePath = file?.virtualFile?.path?.let { Path.of(it).toAbsolutePath().normalize() }
-        if (file == null || absolutePath == null || !claimed.add(absolutePath)) return null
+        if (file == null || absolutePath == null) return null
         return SourceFileInfo(
             module = moduleSpec,
             file = file,
