@@ -19,43 +19,42 @@ import com.intellij.psi.javadoc.PsiDocComment
 import com.intellij.psi.util.PsiTreeUtil
 
 internal object JavaReferenceCollector {
-    fun collect(file: PsiJavaFile): List<ReferenceCandidate> {
-        val result = mutableListOf<ReferenceCandidate>()
-        file.accept(
-            object : JavaRecursiveElementVisitor() {
-                override fun visitNewExpression(expression: PsiNewExpression) {
-                    result += JavaCallCandidate(expression)
-                    super.visitNewExpression(expression)
-                }
+    fun collect(file: PsiJavaFile): List<ReferenceCandidate> =
+        buildList {
+            file.accept(
+                object : JavaRecursiveElementVisitor() {
+                    override fun visitNewExpression(expression: PsiNewExpression) {
+                        add(JavaCallCandidate(expression))
+                        super.visitNewExpression(expression)
+                    }
 
-                override fun visitMethodCallExpression(expression: PsiMethodCallExpression) {
-                    result += JavaCallCandidate(expression)
-                    super.visitMethodCallExpression(expression)
-                }
+                    override fun visitMethodCallExpression(expression: PsiMethodCallExpression) {
+                        add(JavaCallCandidate(expression))
+                        super.visitMethodCallExpression(expression)
+                    }
 
-                override fun visitAnnotation(annotation: PsiAnnotation) {
-                    result += JavaAnnotationCandidate(annotation)
-                    super.visitAnnotation(annotation)
-                }
+                    override fun visitAnnotation(annotation: PsiAnnotation) {
+                        add(JavaAnnotationCandidate(annotation))
+                        super.visitAnnotation(annotation)
+                    }
 
-                override fun visitMethodReferenceExpression(expression: PsiMethodReferenceExpression) {
-                    result += JavaMethodRefCandidate(expression)
-                    super.visitMethodReferenceExpression(expression)
-                }
+                    override fun visitMethodReferenceExpression(expression: PsiMethodReferenceExpression) {
+                        add(JavaMethodRefCandidate(expression))
+                        super.visitMethodReferenceExpression(expression)
+                    }
 
-                override fun visitLambdaExpression(expression: PsiLambdaExpression) {
-                    result += JavaLambdaCandidate(expression)
-                    super.visitLambdaExpression(expression)
-                }
+                    override fun visitLambdaExpression(expression: PsiLambdaExpression) {
+                        add(JavaLambdaCandidate(expression))
+                        super.visitLambdaExpression(expression)
+                    }
 
-                override fun visitReferenceElement(reference: PsiJavaCodeReferenceElement) {
-                    collectReferenceElement(reference)?.let { result += it }
-                    super.visitReferenceElement(reference)
-                }
-            },
-        )
-        return result
-    }
+                    override fun visitReferenceElement(reference: PsiJavaCodeReferenceElement) {
+                        collectReferenceElement(reference)?.let { add(it) }
+                        super.visitReferenceElement(reference)
+                    }
+                },
+            )
+        }
 
     private fun collectReferenceElement(reference: PsiJavaCodeReferenceElement): ReferenceCandidate? {
         if (isNonSourceReference(reference)) return null

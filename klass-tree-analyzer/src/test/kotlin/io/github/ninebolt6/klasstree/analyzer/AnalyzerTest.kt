@@ -383,30 +383,32 @@ class AnalyzerTest {
                 classpath = listOf(stdlib()),
                 dependencies = emptyList(),
             )
-            val result =
-                Analyzer().analyze(
-                    AnalysisSpec(
-                        projectRoot = root.toString(),
-                        modules =
-                            listOf(
-                                moduleSpec(":a:main", aSrc, shared),
-                                moduleSpec(":b:main", bSrc, shared),
-                            ),
-                    ),
+            val modules =
+                listOf(
+                    moduleSpec(":a:main", aSrc, shared),
+                    moduleSpec(":b:main", bSrc, shared),
                 )
+            listOf(modules, modules.reversed()).forEach { orderedModules ->
+                val result =
+                    Analyzer().analyze(
+                        AnalysisSpec(
+                            projectRoot = root.toString(),
+                            modules = orderedModules,
+                        ),
+                    )
+                val owner = orderedModules.first().projectPath.removePrefix(":")
 
-            val sharedNodes = result.graph.nodes.filter { it.sourceFile == "shared/Shared.kt" }
-            assertTrue(sharedNodes.isNotEmpty())
-            assertTrue(sharedNodes.all { it.module == "a" })
-            assertEquals(emptyList(), result.stats.resolution.analysisErrors)
+                val sharedNodes = result.graph.nodes.filter { it.sourceFile == "shared/Shared.kt" }
+                assertTrue(sharedNodes.isNotEmpty())
+                assertTrue(sharedNodes.all { it.module == owner })
+                assertEquals(emptyList(), result.stats.resolution.analysisErrors)
 
-            val byId = result.graph.nodes.associateBy { it.id }
-            val sharedClass = result.graph.nodes.single { it.fqName == "com.example.Shared" }
-            assertTrue(
-                result.graph.edges
-                    .filter { it.to == sharedClass.id }
-                    .all { byId.getValue(it.from).module == "a" },
-            )
+                val byId = result.graph.nodes.associateBy { it.id }
+                val sharedClass = result.graph.nodes.single { it.fqName == "com.example.Shared" }
+                val sharedEdges = result.graph.edges.filter { it.to == sharedClass.id }
+                assertTrue(sharedEdges.isNotEmpty())
+                assertTrue(sharedEdges.all { byId.getValue(it.from).module == owner })
+            }
         } finally {
             root.toFile().deleteRecursively()
         }
