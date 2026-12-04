@@ -20,10 +20,10 @@ object DotExporter {
             appendLine("  edge [fontname=\"Helvetica\", fontsize=8];")
             appendLine()
 
-            val byModule = graph.nodes.groupBy { it.module }
-            val usedClusterIds = HashSet<String>()
-            byModule.toSortedMap().forEach { (module, moduleNodes) ->
-                appendLine("  subgraph ${uniqueClusterId(module, usedClusterIds)} {")
+            val byModule = graph.nodes.groupBy { it.module }.toSortedMap()
+            val clusterIds = clusterIds(byModule.keys.toList())
+            byModule.forEach { (module, moduleNodes) ->
+                appendLine("  subgraph ${clusterIds.getValue(module)} {")
                 appendLine("    label=${quote(module)};")
                 appendLine("    style=\"rounded,dashed\";")
                 appendLine("    color=\"#b0b0b0\";")
@@ -103,16 +103,19 @@ object DotExporter {
             EdgeKind.OPERATOR_OR_SYNTHETIC_CALL -> "#6b7280"
         }
 
-    private fun uniqueClusterId(
-        module: String,
-        used: MutableSet<String>,
-    ): String {
-        val base = "cluster_" + module.replace(Regex("[^A-Za-z0-9_]"), "_")
-        var candidate = base
-        var suffix = 2
-        while (!used.add(candidate)) candidate = "${base}_${suffix++}"
-        return candidate
-    }
+    private fun clusterIds(modules: List<String>): Map<String, String> =
+        buildMap {
+            val used = HashSet<String>()
+            modules.forEach { module ->
+                val base = "cluster_" + module.replace(Regex("[^A-Za-z0-9_]"), "_")
+                val id =
+                    generateSequence(1) { it + 1 }
+                        .map { suffix -> if (suffix == 1) base else "${base}_$suffix" }
+                        .first { it !in used }
+                put(module, id)
+                used += id
+            }
+        }
 
     private fun quote(value: String): String =
         buildString {
