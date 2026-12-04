@@ -101,16 +101,21 @@ class AnalyzerGenericInheritanceTest {
                 }
                 open class Mid<T>(v: T) : Base<T>(v)
                 class Leaf : Mid<String>("x")
-                class Use { fun h(l: Leaf) = l.value() }
+                class Use {
+                    fun h(l: Leaf) = l.value()
+                    fun prop(l: Leaf) = l.prop
+                }
                 """,
                 ),
             )
 
         assertEquals(emptyList(), result.stats.resolution.analysisErrors)
-        val call = assertNotNull(edge(result.graph, "com.example.Use", "com.example.Base", EdgeKind.FUNCTION_CALL))
-        assertEquals(1, call.callSites.size)
-        assertEquals(null, edge(result.graph, "com.example.Use", "com.example.Mid", EdgeKind.FUNCTION_CALL))
-        assertEquals(null, edge(result.graph, "com.example.Use", "com.example.Leaf", EdgeKind.FUNCTION_CALL))
+        for (kind in listOf(EdgeKind.FUNCTION_CALL, EdgeKind.PROPERTY_ACCESS)) {
+            val inheritedEdge = assertNotNull(edge(result.graph, "com.example.Use", "com.example.Base", kind))
+            assertEquals(1, inheritedEdge.callSites.size)
+            assertEquals(null, edge(result.graph, "com.example.Use", "com.example.Mid", kind))
+            assertEquals(null, edge(result.graph, "com.example.Use", "com.example.Leaf", kind))
+        }
     }
 
     @Test

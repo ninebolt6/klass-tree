@@ -51,6 +51,7 @@ class AnalyzerGeneratedMembersTest {
 
                 class Uses {
                     fun copy(d: D) = d.copy(x = 2)
+                    fun equal(d: D, other: D) = d == other
                     fun destructure(d: D) { val (x) = d }
                 }
                 """,
@@ -58,7 +59,9 @@ class AnalyzerGeneratedMembersTest {
             )
 
         assertEquals(emptyList(), result.stats.resolution.analysisErrors)
+        assertNotNull(edge(result.graph, "com.example.Uses", "com.example.D", EdgeKind.TYPE_REFERENCE))
         assertEquals(null, edge(result.graph, "com.example.Uses", "com.example.D", EdgeKind.FUNCTION_CALL))
         assertEquals(null, edge(result.graph, "com.example.Uses", "com.example.D", EdgeKind.PROPERTY_ACCESS))
+        assertEquals(null, edge(result.graph, "com.example.Uses", "com.example.D", EdgeKind.OPERATOR_OR_SYNTHETIC_CALL))
     }
 }

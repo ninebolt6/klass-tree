@@ -67,6 +67,68 @@ class KlassTreeRatchetFunctionalTest {
         assertTrue(result.output.contains("a.Main -> legacy.Old FUNCTION_CALL (1 -> 2 call sites)"))
     }
 
+    @Test
+    fun `new cross-module denied references fail after baseline`() {
+        writeMultiModuleProject()
+        runner("klassTreeBaseline").build()
+        write(
+            "api/src/main/kotlin/api/New.kt",
+            """
+                package api
+
+                import shared.Shared
+
+                fun make(): Shared = Shared()
+            """,
+        )
+
+        val result = runner("klassTreeCheck").buildAndFail()
+
+        assertTrue(result.output.contains("new reference(s) violating [* -> shared]"))
+    }
+
+    private fun writeMultiModuleProject() {
+        write(
+            "settings.gradle.kts",
+            """
+            pluginManagement {
+                repositories {
+                    mavenCentral()
+                    gradlePluginPortal()
+                }
+            }
+            dependencyResolutionManagement { repositories { mavenCentral() } }
+            rootProject.name = "ratchet-multimodule-functional"
+            include("shared", "api")
+            """,
+        )
+        write(
+            "build.gradle.kts",
+            """
+            plugins {
+                id("org.jetbrains.kotlin.jvm") apply false
+                id("io.github.ninebolt6.klass-tree")
+            }
+            klassTree { deny(to = "shared") }
+            """,
+        )
+        write(
+            "shared/build.gradle.kts",
+            """
+            plugins { id("org.jetbrains.kotlin.jvm") }
+            """,
+        )
+        write(
+            "api/build.gradle.kts",
+            """
+            plugins { id("org.jetbrains.kotlin.jvm") }
+            dependencies { implementation(project(":shared")) }
+            """,
+        )
+        write("shared/src/main/kotlin/shared/Shared.kt", "package shared\nclass Shared")
+        write("api/src/main/kotlin/api/Main.kt", "package api\nclass Main")
+    }
+
     private fun writeProject(rule: String = """deny(to = "legacy")""") {
         write(
             "settings.gradle.kts",
