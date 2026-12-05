@@ -14,11 +14,20 @@ internal class EdgeRecorder(
         kind: EdgeKind,
     ) {
         val from = index.nodeForElement(element)
-        when {
-            from == null -> {
-                stats.skipped++
-            }
+        if (from == null) {
+            stats.skipped++
+        } else {
+            record(to, element, kind, from)
+        }
+    }
 
+    fun record(
+        to: GraphNode,
+        element: PsiElement,
+        kind: EdgeKind,
+        from: GraphNode,
+    ) {
+        when {
             from.id == to.id -> {
                 stats.resolvedSource++
                 stats.selfEdgesSkipped++

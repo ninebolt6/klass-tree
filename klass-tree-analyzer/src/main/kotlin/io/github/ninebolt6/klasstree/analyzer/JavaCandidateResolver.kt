@@ -99,17 +99,12 @@ internal class JavaCandidateResolver(
             index.nodeForElement(subclass)
                 ?: subclass.qualifiedName?.let(index::nodeForQualifiedName)
         val to = index.nodeForElement(element)
-        val callSite = index.callSite(element)
         if (from == null) {
             stats.resolvedExternal++
-        } else if (to == null || callSite == null) {
+        } else if (to == null) {
             stats.skipped++
-        } else if (from.id == to.id) {
-            stats.resolvedSource++
-            stats.selfEdgesSkipped++
         } else {
-            stats.resolvedSource++
-            index.addEdge(from, to, EdgeKind.INHERITANCE, callSite)
+            edges.record(to, element, EdgeKind.INHERITANCE, from)
         }
     }
 
@@ -243,23 +238,27 @@ internal class JavaCandidateResolver(
         kind: EdgeKind,
     ) {
         val psiClass = if (member is PsiClass) member else member?.containingClass
-        if (psiClass is KtLightClassForFacade) {
-            val file =
-                (member as? KtLightMember<*>)?.kotlinOrigin?.containingKtFile
-                    ?: psiClass.files.singleOrNull()
-            val to = file?.let { index.nodeForElement(it) }
-            if (to == null) stats.resolvedExternal++ else edges.record(to, element, kind)
+        if (psiClass == null) {
+            stats.unresolved++
             return
         }
-        val fqName = psiClass?.qualifiedName
-        if (fqName == null) {
-            if (psiClass == null) stats.unresolved++ else stats.skipped++
-            return
-        }
-        // The resolved PSI is already module-scoped by ModuleResolveScopeManager, so look up its
-        // declaration directly; a fqName lookup could pick the same-named class of another module.
-        val declaration = (psiClass as? KtLightClass)?.kotlinOrigin ?: psiClass
-        val to = index.nodeForElement(declaration) ?: index.nodeForQualifiedName(fqName)
+        val to =
+            if (psiClass is KtLightClassForFacade) {
+                val file =
+                    (member as? KtLightMember<*>)?.kotlinOrigin?.containingKtFile
+                        ?: psiClass.files.singleOrNull()
+                file?.let { index.nodeForElement(it) }
+            } else {
+                val fqName = psiClass.qualifiedName
+                if (fqName == null) {
+                    stats.skipped++
+                    return
+                }
+                // The resolved PSI is already module-scoped by ModuleResolveScopeManager, so look up its
+                // declaration directly; a fqName lookup could pick the same-named class of another module.
+                val declaration = (psiClass as? KtLightClass)?.kotlinOrigin ?: psiClass
+                index.nodeForElement(declaration) ?: index.nodeForQualifiedName(fqName)
+            }
         if (to == null) {
             stats.resolvedExternal++
         } else {
