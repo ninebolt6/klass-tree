@@ -11,8 +11,7 @@ dependencies {
 
     testImplementation(libs.kotlin.analysis.api)
     testImplementation(kotlin("test"))
-    testImplementation(libs.junit.jupiter)
-    testRuntimeOnly("org.junit.platform:junit-platform-launcher")
+    testImplementation(libs.junit.jupiter.api)
 }
 
 kotlin {
