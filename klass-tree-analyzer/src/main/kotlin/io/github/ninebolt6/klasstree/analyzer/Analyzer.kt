@@ -28,7 +28,6 @@ class Analyzer {
         require(spec.modules.isNotEmpty()) {
             "The analysis spec contains no modules. Nothing can be analyzed."
         }
-        val startedAt = System.nanoTime()
         val disposable = Disposer.newDisposable("klass-tree-analysis")
         try {
             val session = buildAnalysisSession(spec, disposable)
@@ -67,8 +66,6 @@ class Analyzer {
                                 nodeCount = graph.nodes.size,
                                 edgeCount = graph.edges.size,
                                 callSiteCount = graph.edges.sumOf { it.callSites.size },
-                                sourceFileCount = fileInfos.size,
-                                elapsedMillis = (System.nanoTime() - startedAt) / 1_000_000,
                                 resolution = resolution,
                             ),
                     )

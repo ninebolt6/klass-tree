@@ -2,9 +2,9 @@ package io.github.ninebolt6.klasstree.analyzer
 
 import io.github.ninebolt6.klasstree.graph.AnalysisSpec
 import io.github.ninebolt6.klasstree.graph.ModuleSpec
-import org.junit.jupiter.api.Test
 import java.io.File
 import java.nio.file.Files
+import kotlin.test.Test
 import kotlin.test.assertTrue
 
 class LeakProbeTest {

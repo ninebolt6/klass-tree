@@ -11,7 +11,6 @@ dependencies {
 
     testImplementation(libs.kotlin.analysis.api)
     testImplementation(kotlin("test"))
-    testImplementation(libs.junit.jupiter.api)
 }
 
 kotlin {
