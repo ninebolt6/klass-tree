@@ -24,7 +24,11 @@ internal object JavaReferenceCollector {
             file.accept(
                 object : JavaRecursiveElementVisitor() {
                     override fun visitNewExpression(expression: PsiNewExpression) {
-                        add(JavaCallCandidate(expression))
+                        if (isArrayCreation(expression)) {
+                            expression.classReference?.let { add(JavaTypeCandidate(it)) }
+                        } else {
+                            add(JavaCallCandidate(expression))
+                        }
                         super.visitNewExpression(expression)
                     }
 
@@ -85,6 +89,9 @@ internal object JavaReferenceCollector {
             }
         }
     }
+
+    private fun isArrayCreation(expression: PsiNewExpression): Boolean =
+        expression.arrayDimensions.isNotEmpty() || expression.arrayInitializer != null
 
     private fun isNonSourceReference(reference: PsiJavaCodeReferenceElement): Boolean =
         PsiTreeUtil.getParentOfType(reference, PsiImportStatementBase::class.java) != null ||
