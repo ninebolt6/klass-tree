@@ -72,12 +72,8 @@ internal class JavaCandidateResolver(
                 )
             }
 
-            null -> {
-                stats.unresolved++
-            }
-
             else -> {
-                stats.skipped++
+                stats.recordUnexpectedResolution(resolved)
             }
         }
     }
@@ -90,7 +86,7 @@ internal class JavaCandidateResolver(
         val resolved = element.resolve()
         val subclass = resolved as? PsiClass
         if (subclass == null) {
-            if (resolved == null) stats.unresolved++ else stats.skipped++
+            stats.recordUnexpectedResolution(resolved)
             return
         }
         // Prefer the resolved declaration's own node over the fqName index, so a
@@ -127,21 +123,24 @@ internal class JavaCandidateResolver(
             }
 
             else -> {
-                stats.skipped++
+                stats.recordUnexpectedResolution(resolved)
             }
         }
     }
 
     private fun resolveMethodRef(candidate: JavaMethodRefCandidate) {
-        val method = candidate.element.resolve() as? PsiMethod
-        if (method == null) {
-            stats.unresolved++
-        } else {
-            handleResolved(
-                method,
-                candidate.element,
-                EdgeKind.CALLABLE_REFERENCE,
-            )
+        when (val resolved = candidate.element.resolve()) {
+            is PsiMethod -> {
+                handleResolved(
+                    resolved,
+                    candidate.element,
+                    EdgeKind.CALLABLE_REFERENCE,
+                )
+            }
+
+            else -> {
+                stats.recordUnexpectedResolution(resolved)
+            }
         }
     }
 
@@ -156,15 +155,15 @@ internal class JavaCandidateResolver(
     private fun resolveNewExpression(element: PsiNewExpression) {
         // Implicit default constructors do not resolve through Java PSI resolveMethod().
         val ref = element.anonymousClass?.baseClassReference ?: element.classReference
-        val resolved = ref?.resolve() as? PsiClass
-        if (resolved == null) {
-            stats.unresolved++
-        } else {
+        val resolved = ref?.resolve()
+        if (resolved is PsiClass) {
             handleResolved(
                 resolved,
                 element,
                 EdgeKind.CONSTRUCTOR_CALL,
             )
+        } else {
+            stats.recordUnexpectedResolution(resolved)
         }
     }
 
@@ -264,5 +263,13 @@ internal class JavaCandidateResolver(
         } else {
             edges.record(to, element, kind)
         }
+    }
+}
+
+private fun MutableResolutionStats.recordUnexpectedResolution(resolved: PsiElement?) {
+    if (resolved == null) {
+        unresolved++
+    } else {
+        skipped++
     }
 }
