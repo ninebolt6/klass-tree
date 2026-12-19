@@ -11,8 +11,6 @@ data class GraphStats(
     val nodeCount: Int,
     val edgeCount: Int,
     val callSiteCount: Int,
-    val sourceFileCount: Int,
-    val elapsedMillis: Long,
     val resolution: ResolutionStats = ResolutionStats(),
 )
 

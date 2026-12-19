@@ -522,7 +522,6 @@ class AnalyzerTest {
                 ),
             )
 
-        assertEquals(1, result.stats.sourceFileCount)
         assertTrue(result.graph.nodes.all { it.sourceFile == "src/app/main/Real.kt" })
     }
 }
