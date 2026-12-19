@@ -92,6 +92,34 @@ class AnalyzerJavaTest {
     }
 
     @Test
+    fun `java array creation contributes element type references`() {
+        val result =
+            analyze(
+                module(
+                    ":app:main",
+                    "Item.java" to "package com.example; public class Item {}",
+                    "Main.java" to """
+                    package com.example;
+                    public class Main {
+                        Object items = new Item[4];
+                        Object initialItems = new Item[] { new Item() };
+                        int[] values = new int[4];
+                        int[] initials = new int[] { 1 };
+                    }
+                """,
+                ),
+            )
+
+        val typeEdge =
+            assertNotNull(edge(result.graph, "com.example.Main", "com.example.Item", EdgeKind.TYPE_REFERENCE))
+        assertEquals(2, typeEdge.callSites.size)
+        val constructorEdge =
+            assertNotNull(edge(result.graph, "com.example.Main", "com.example.Item", EdgeKind.CONSTRUCTOR_CALL))
+        assertEquals(1, constructorEdge.callSites.size)
+        assertEquals(0, result.stats.resolution.unresolved)
+    }
+
+    @Test
     fun `java throws static-import field and enum edges`() {
         val result =
             analyze(
