@@ -47,7 +47,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        shard: [ratchet, core-slow, core-functional, supporting]
+        shard: [1, 2, 3, 4]
     steps:
       - uses: actions/checkout@v7.0.1
 
@@ -60,10 +60,9 @@ jobs:
         with:
           cache-read-only: ${{ github.ref != 'refs/heads/main' && github.event.pull_request.head.repo.full_name != github.repository }}
 
-      # TestKit tests fork nested builds whose external dependency resolution
-      # is not a fingerprinted input.
+      # The script discovers every test and interleaves the sorted methods across shards.
       - name: Test Gradle plugin
-        run: ./gradlew :klass-tree-gradle-plugin:test --rerun --stacktrace -PtestShard=${{ matrix.shard }}
+        run: python3 .github/run-plugin-test-shard.py ${{ matrix.shard }} 4
 
       - name: Upload reports
         if: failure()
