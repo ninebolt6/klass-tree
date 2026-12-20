@@ -213,6 +213,7 @@ class KlassTreeFunctionalTest {
             """
                 pluginManagement {
                     repositories {
+                        $MAVEN_CENTRAL_MIRROR_REPOSITORY
                         mavenCentral()
                         gradlePluginPortal()
                     }
@@ -220,6 +221,7 @@ class KlassTreeFunctionalTest {
 
                 dependencyResolutionManagement {
                     repositories {
+                        $MAVEN_CENTRAL_MIRROR_REPOSITORY
                         mavenCentral()
                     }
                 }
@@ -447,6 +449,7 @@ class KlassTreeFunctionalTest {
             """
                 pluginManagement {
                     repositories {
+                        $MAVEN_CENTRAL_MIRROR_REPOSITORY
                         mavenCentral()
                         gradlePluginPortal()
                     }
@@ -454,6 +457,7 @@ class KlassTreeFunctionalTest {
 
                 dependencyResolutionManagement {
                     repositories {
+                        $MAVEN_CENTRAL_MIRROR_REPOSITORY
                         mavenCentral()
                     }
                 }

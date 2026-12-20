@@ -93,11 +93,12 @@ class KlassTreeRatchetFunctionalTest {
             """
             pluginManagement {
                 repositories {
+                    $MAVEN_CENTRAL_MIRROR_REPOSITORY
                     mavenCentral()
                     gradlePluginPortal()
                 }
             }
-            dependencyResolutionManagement { repositories { mavenCentral() } }
+            dependencyResolutionManagement { repositories { $MAVEN_CENTRAL_MIRROR_REPOSITORY; mavenCentral() } }
             rootProject.name = "ratchet-multimodule-functional"
             include("shared", "api")
             """,
@@ -135,6 +136,7 @@ class KlassTreeRatchetFunctionalTest {
             """
             pluginManagement {
                 repositories {
+                    $MAVEN_CENTRAL_MIRROR_REPOSITORY
                     mavenCentral()
                     gradlePluginPortal()
                 }
@@ -149,7 +151,7 @@ class KlassTreeRatchetFunctionalTest {
                 id("org.jetbrains.kotlin.jvm")
                 id("io.github.ninebolt6.klass-tree")
             }
-            repositories { mavenCentral() }
+            repositories { $MAVEN_CENTRAL_MIRROR_REPOSITORY; mavenCentral() }
             klassTree { $rule }
             """,
         )

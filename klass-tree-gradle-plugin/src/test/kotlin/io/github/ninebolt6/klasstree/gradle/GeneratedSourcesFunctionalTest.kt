@@ -87,12 +87,13 @@ class GeneratedSourcesFunctionalTest {
             """
                 pluginManagement {
                     repositories {
+                        $MAVEN_CENTRAL_MIRROR_REPOSITORY
                         mavenCentral()
                         gradlePluginPortal()
                     }
                 }
                 dependencyResolutionManagement {
-                    repositories { mavenCentral() }
+                    repositories { $MAVEN_CENTRAL_MIRROR_REPOSITORY; mavenCentral() }
                 }
                 rootProject.name = "generated-sources-functional"
                 include("shared")
