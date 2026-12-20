@@ -118,8 +118,8 @@ class KlassTreeClasspathFunctionalTest {
         write(
             "settings.gradle.kts",
             """
-                pluginManagement { repositories { mavenCentral(); gradlePluginPortal() } }
-                dependencyResolutionManagement { repositories { mavenCentral() } }
+                pluginManagement { repositories { $MAVEN_CENTRAL_MIRROR_REPOSITORY; mavenCentral(); gradlePluginPortal() } }
+                dependencyResolutionManagement { repositories { $MAVEN_CENTRAL_MIRROR_REPOSITORY; mavenCentral() } }
                 rootProject.name = "klass-tree-classpath-functional"
                 include("api", "shared")
             """,
