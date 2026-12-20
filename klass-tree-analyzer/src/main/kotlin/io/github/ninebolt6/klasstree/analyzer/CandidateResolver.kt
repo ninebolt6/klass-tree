@@ -94,7 +94,9 @@ internal class CandidateResolver(
         val calleeSymbol = callee?.resolveSuccessfulSymbol()
         val isCallableProperty =
             callee != null && (calleeSymbol is KaPropertySymbol || calleeSymbol is KaJavaFieldSymbol)
-        if (call != null || !isCallableProperty) {
+        val isValidPropertyCall =
+            isCallableProperty && (call != null || !element.hasResolutionError())
+        if (call != null || !isValidPropertyCall) {
             handleCalls(call, element) { symbol ->
                 when (symbol) {
                     is KaConstructorSymbol -> EdgeKind.CONSTRUCTOR_CALL
@@ -105,7 +107,7 @@ internal class CandidateResolver(
                 }
             }
         }
-        if (isCallableProperty) {
+        if (isValidPropertyCall) {
             handleSymbol(calleeSymbol, callee, EdgeKind.PROPERTY_ACCESS)
         }
     }
@@ -307,6 +309,14 @@ internal class CandidateResolver(
 
     private enum class SymbolDisposition { RECORD, SKIPPED, EXTERNAL }
 }
+
+@OptIn(KaExperimentalApi::class)
+context(session: KaSession)
+private fun KtResolvableCall.hasResolutionError(): Boolean =
+    (this as? KtCallExpression)?.diagnostics()?.any { diagnostic ->
+        diagnostic.severity == KaSeverity.ERROR &&
+            diagnostic.factoryName != OPT_IN_USAGE_ERROR
+    } == true
 
 @OptIn(KaExperimentalApi::class)
 context(session: KaSession)

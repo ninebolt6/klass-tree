@@ -50,16 +50,19 @@ class AnalyzerKotlinResolutionStatsTest {
                     "Uses.kt" to """
                 package com.example
 
+                class Holder(val cb: () -> Unit, val value: Int)
                 class Uses {
-                    fun use() {
+                    fun use(h: Holder) {
                         missing()
+                        h.cb(1)
+                        h.value()
                     }
                 }
                 """,
                 ),
             )
 
-        assertEquals(1, result.stats.resolution.unresolved)
+        assertEquals(3, result.stats.resolution.unresolved)
     }
 
     @Test
