@@ -21,6 +21,7 @@ import org.jetbrains.kotlin.psi.KtImportDirective
 import org.jetbrains.kotlin.psi.KtLabelReferenceExpression
 import org.jetbrains.kotlin.psi.KtNameReferenceExpression
 import org.jetbrains.kotlin.psi.KtOperationReferenceExpression
+import org.jetbrains.kotlin.psi.KtPackageDirective
 import org.jetbrains.kotlin.psi.KtPropertyDelegate
 import org.jetbrains.kotlin.psi.KtQualifiedExpression
 import org.jetbrains.kotlin.psi.KtReferenceExpression
@@ -280,6 +281,7 @@ internal object ReferenceCollector {
     private fun shouldCollectName(name: KtNameReferenceExpression): Boolean =
         !isNameCoveredElsewhere(name, name.parent) &&
             name.getStrictParentOfType<KtImportDirective>() == null &&
+            name.getStrictParentOfType<KtPackageDirective>() == null &&
             name.getReferencedName() != "this" &&
             name.getReferencedName() != "super"
 
@@ -304,6 +306,7 @@ internal object ReferenceCollector {
             expression.selectorExpression is KtCallExpression -> false
             parent is KtCallExpression && parent.calleeExpression === expression -> false
             expression.getStrictParentOfType<KtImportDirective>() != null -> false
+            expression.getStrictParentOfType<KtPackageDirective>() != null -> false
             else -> true
         }
     }

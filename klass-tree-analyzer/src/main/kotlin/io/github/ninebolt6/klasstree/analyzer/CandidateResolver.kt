@@ -38,6 +38,7 @@ import org.jetbrains.kotlin.psi.KtBinaryExpression
 import org.jetbrains.kotlin.psi.KtCallExpression
 import org.jetbrains.kotlin.psi.KtClass
 import org.jetbrains.kotlin.psi.KtNameReferenceExpression
+import org.jetbrains.kotlin.psi.KtQualifiedExpression
 import org.jetbrains.kotlin.psi.KtUnaryExpression
 import org.jetbrains.kotlin.resolution.KtResolvable
 import org.jetbrains.kotlin.resolution.KtResolvableCall
@@ -85,22 +86,29 @@ internal class CandidateResolver(
 
     context(session: KaSession)
     private fun resolveCallCandidate(element: KtResolvableCall) {
-        handleCalls(element.resolveSuccessfulCall(), element) { symbol ->
-            when (symbol) {
-                is KaConstructorSymbol -> EdgeKind.CONSTRUCTOR_CALL
-                is KaSamConstructorSymbol -> EdgeKind.CONSTRUCTOR_CALL
-                is KaNamedFunctionSymbol -> EdgeKind.FUNCTION_CALL
-                is KaPropertySymbol -> EdgeKind.PROPERTY_ACCESS
-                else -> null
-            }
-        }
+        val call = element.resolveSuccessfulCall()
         // `x.f()` where `f` is a function-typed property resolves to the library
         // `FunctionN.invoke` (or fails to resolve at all for receiver-typed properties), and the
         // callee name is never collected as a property, so it needs its own edge.
         val callee = (element as? KtCallExpression)?.calleeExpression as? KtNameReferenceExpression
-        val symbol = callee?.resolveSuccessfulSymbol()
-        if (symbol is KaPropertySymbol || symbol is KaJavaFieldSymbol) {
-            handleSymbol(symbol, callee, EdgeKind.PROPERTY_ACCESS)
+        val calleeSymbol = callee?.resolveSuccessfulSymbol()
+        val isCallableProperty =
+            callee != null && (calleeSymbol is KaPropertySymbol || calleeSymbol is KaJavaFieldSymbol)
+        val isValidPropertyCall =
+            isCallableProperty && (call != null || !element.hasResolutionError())
+        if (call != null || !isValidPropertyCall) {
+            handleCalls(call, element) { symbol ->
+                when (symbol) {
+                    is KaConstructorSymbol -> EdgeKind.CONSTRUCTOR_CALL
+                    is KaSamConstructorSymbol -> EdgeKind.CONSTRUCTOR_CALL
+                    is KaNamedFunctionSymbol -> EdgeKind.FUNCTION_CALL
+                    is KaPropertySymbol -> EdgeKind.PROPERTY_ACCESS
+                    else -> null
+                }
+            }
+        }
+        if (isValidPropertyCall) {
+            handleSymbol(calleeSymbol, callee, EdgeKind.PROPERTY_ACCESS)
         }
     }
 
@@ -176,6 +184,14 @@ internal class CandidateResolver(
                     candidate.element,
                     EdgeKind.TYPE_REFERENCE,
                 )
+            }
+
+            null -> {
+                if (isQualifiedPackageOrTypeQualifier(candidate.element)) {
+                    stats.skipped++
+                } else {
+                    stats.unresolved++
+                }
             }
 
             else -> {
@@ -292,6 +308,22 @@ internal class CandidateResolver(
         }
 
     private enum class SymbolDisposition { RECORD, SKIPPED, EXTERNAL }
+}
+
+@OptIn(KaExperimentalApi::class)
+context(session: KaSession)
+private fun KtResolvableCall.hasResolutionError(): Boolean =
+    (this as? KtCallExpression)?.diagnostics()?.any { diagnostic ->
+        diagnostic.severity == KaSeverity.ERROR &&
+            diagnostic.factoryName != OPT_IN_USAGE_ERROR
+    } == true
+
+@OptIn(KaExperimentalApi::class)
+context(session: KaSession)
+private fun isQualifiedPackageOrTypeQualifier(element: PsiElement): Boolean {
+    val qualified = element as? KtQualifiedExpression ?: return false
+    val selectorSymbol = (qualified.selectorExpression as? KtResolvable)?.resolveSuccessfulSymbol()
+    return selectorSymbol is KaPackageSymbol || selectorSymbol is KaClassLikeSymbol
 }
 
 @OptIn(KaExperimentalApi::class)
