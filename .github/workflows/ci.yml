@@ -44,6 +44,10 @@ jobs:
   gradle-plugin-test:
     runs-on: ubuntu-latest
     timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [ratchet, core-functional, supporting]
     steps:
       - uses: actions/checkout@v7.0.1
 
@@ -57,13 +61,13 @@ jobs:
           cache-read-only: ${{ github.ref != 'refs/heads/main' }}
 
       - name: Test Gradle plugin
-        run: ./gradlew :klass-tree-gradle-plugin:test --stacktrace
+        run: ./gradlew :klass-tree-gradle-plugin:test --stacktrace -PtestShard=${{ matrix.shard }}
 
       - name: Upload reports
         if: failure()
         uses: actions/upload-artifact@v7.0.2
         with:
-          name: gradle-plugin-test-reports
+          name: gradle-plugin-test-reports-${{ matrix.shard }}
           path: |
             **/build/reports/
             **/build/test-results/

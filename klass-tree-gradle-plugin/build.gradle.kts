@@ -35,8 +35,34 @@ kotlin {
     jvmToolchain(25)
 }
 
+val ratchetTestClass = "io.github.ninebolt6.klasstree.gradle.KlassTreeRatchetFunctionalTest"
+val coreFunctionalTestClasses =
+    listOf(
+        "io.github.ninebolt6.klasstree.gradle.KlassTreeFunctionalTest",
+        "io.github.ninebolt6.klasstree.gradle.KlassTreeClasspathFunctionalTest",
+    )
+val testShard = providers.gradleProperty("testShard").orNull
+
+fun TestFilter.includeCoreFunctionalTests() {
+    coreFunctionalTestClasses.forEach { includeTestsMatching(it) }
+}
+
+fun TestFilter.excludeShardedFunctionalTests() {
+    excludeTestsMatching(ratchetTestClass)
+    coreFunctionalTestClasses.forEach { excludeTestsMatching(it) }
+}
+
 tasks.test {
     useJUnitPlatform()
+    filter {
+        when (testShard) {
+            null -> Unit
+            "ratchet" -> includeTestsMatching(ratchetTestClass)
+            "core-functional" -> includeCoreFunctionalTests()
+            "supporting" -> excludeShardedFunctionalTests()
+            else -> throw GradleException("Unknown testShard '$testShard'")
+        }
+    }
 }
 
 tasks.pluginUnderTestMetadata {
