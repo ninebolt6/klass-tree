@@ -1,7 +1,7 @@
-import argparse
 import os
 import shutil
 import subprocess
+import sys
 from pathlib import Path
 from xml.etree import ElementTree
 
@@ -21,24 +21,21 @@ def discovered_methods():
 
 
 def main():
-    parser = argparse.ArgumentParser()
-    parser.add_argument("shard", type=int)
-    parser.add_argument("shard_count", type=int)
-    args = parser.parse_args()
-    if not 1 <= args.shard <= args.shard_count:
-        raise SystemExit(f"Shard must be between 1 and {args.shard_count}")
+    if len(sys.argv) != 2 or sys.argv[1] not in {"1", "2", "3", "4"}:
+        raise SystemExit("Usage: run-plugin-test-shard.py SHARD (1-4)")
+    shard = int(sys.argv[1])
 
     subprocess.run(["./gradlew", TEST_TASK, "--test-dry-run"], check=True)
     methods = discovered_methods()
-    selected = methods[args.shard - 1 :: args.shard_count]
+    selected = methods[shard - 1 :: 4]
     if not selected:
-        raise SystemExit(f"No plugin tests discovered for shard {args.shard}")
+        raise SystemExit(f"No plugin tests discovered for shard {shard}")
 
     shutil.rmtree(RESULTS_DIR, ignore_errors=True)
     # TestKit resolves dependencies inside nested builds, so cached test results are not safe to reuse.
     command = ["./gradlew", TEST_TASK, "--rerun", "--stacktrace"]
     for classname, method in selected:
-        print(f"Shard {args.shard}: {classname}.{method}", flush=True)
+        print(f"Shard {shard}: {classname}.{method}", flush=True)
         command.extend(("--tests", f"{classname}.{method}"))
     os.execv(command[0], command)
 
