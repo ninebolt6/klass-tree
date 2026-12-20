@@ -36,15 +36,27 @@ kotlin {
 }
 
 val ratchetTestClass = "io.github.ninebolt6.klasstree.gradle.KlassTreeRatchetFunctionalTest"
-val coreFunctionalTestClasses =
+val functionalTestClass = "io.github.ninebolt6.klasstree.gradle.KlassTreeFunctionalTest"
+val classpathTestClass = "io.github.ninebolt6.klasstree.gradle.KlassTreeClasspathFunctionalTest"
+val coreFunctionalTestClasses = listOf(functionalTestClass, classpathTestClass)
+
+// These are the slowest TestKit tests. Future tests stay in the catch-all core-functional shard.
+val slowCoreFunctionalTests =
     listOf(
-        "io.github.ninebolt6.klasstree.gradle.KlassTreeFunctionalTest",
-        "io.github.ninebolt6.klasstree.gradle.KlassTreeClasspathFunctionalTest",
+        "$functionalTestClass.AOT cache trains loads and tolerates a truncated cache with configuration cache",
+        "$classpathTestClass.klassTree retains project binaries without analyzed sources",
+        "$functionalTestClass.forked analyzer classpath excludes Gradle and Kotlin compiler jars",
+        "$classpathTestClass.klassTree resolves compiler visible transitive project dependencies",
     )
 val testShard = providers.gradleProperty("testShard").orNull
 
 fun TestFilter.includeCoreFunctionalTests() {
     coreFunctionalTestClasses.forEach { includeTestsMatching(it) }
+}
+
+fun TestFilter.includeCatchAllCoreFunctionalTests() {
+    includeCoreFunctionalTests()
+    slowCoreFunctionalTests.forEach { excludeTestsMatching(it) }
 }
 
 fun TestFilter.excludeShardedFunctionalTests() {
@@ -58,7 +70,8 @@ tasks.test {
         when (testShard) {
             null -> Unit
             "ratchet" -> includeTestsMatching(ratchetTestClass)
-            "core-functional" -> includeCoreFunctionalTests()
+            "core-slow" -> slowCoreFunctionalTests.forEach { includeTestsMatching(it) }
+            "core-functional" -> includeCatchAllCoreFunctionalTests()
             "supporting" -> excludeShardedFunctionalTests()
             else -> throw GradleException("Unknown testShard '$testShard'")
         }

@@ -47,7 +47,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        shard: [ratchet, core-functional, supporting]
+        shard: [ratchet, core-slow, core-functional, supporting]
     steps:
       - uses: actions/checkout@v7.0.1
 
